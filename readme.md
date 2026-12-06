@@ -6,10 +6,28 @@ All three interfaces use the same validation and Microsoft JSON/REST client. See
 
 ## Setup
 
-1. Add and verify a site in [Bing Webmaster Tools](https://www.bing.com/webmasters/).
-2. Open **Settings → API Access → API Key** and generate an API key.
-3. Copy `.env.example` to `.env`, set `BING_API_KEY` and optionally set `SITE_URL` to the property's exact registered URL.
-4. Install dependencies with Node.js 22+ and pnpm.
+### Get a Bing Webmaster API key
+
+1. Sign in to [Bing Webmaster Tools](https://www.bing.com/webmasters/), then add and verify your site.
+2. Open **Settings → API Access → API Key**. Accept the terms if prompted, then click **Generate API Key**.
+3. Copy the key into the local `.env` file as shown below.
+
+Bing issues one key per account for its verified sites. The redirect URI form belongs to **OAuth Client** setup. Use **API Key** for this setup. [Microsoft API access guide](https://learn.microsoft.com/en-us/bingwebmaster/getting-access)
+
+### Configure the project
+
+From the repository directory, run `cp .env.example .env` on macOS or Linux, or `Copy-Item .env.example .env` in PowerShell. Fill in your own values.
+
+```dotenv
+BING_API_KEY=replace-with-your-bing-api-key
+SITE_URL=https://example.com/
+```
+
+`SITE_URL` is optional. Use the exact registered URL shown in Bing or returned by `pnpm check-access`. Keep credentials in the git-ignored `.env` file or your deployment's environment. Environment variables take precedence over `.env` when running the Node server directly.
+
+### Run with Node.js
+
+Install Node.js 22+ and pnpm, then run the following from the repository directory.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -18,7 +36,7 @@ pnpm build
 pnpm start
 ```
 
-`pnpm check-access` lists the sites accessible with the configured credentials. The environment overrides `.env`. For PowerShell, copy the template with `Copy-Item .env.example .env`.
+`pnpm check-access` lists the sites accessible with the configured credentials. After `pnpm start`, open `http://127.0.0.1:8789/sites` to verify HTTP access. For a containerized setup, follow [Docker](#docker).
 
 ### Authentication
 
@@ -29,13 +47,13 @@ pnpm start
 | `BING_CLIENT_ID`, `BING_CLIENT_SECRET`, `BING_REFRESH_TOKEN` | Renew a Bing OAuth access token in the running process |
 | `API_TOKEN` | Optional HTTP bearer token on loopback, required when publishing beyond loopback |
 
-Choose one Bing authentication mode. For OAuth, register a client and complete the authorization code flow to obtain the initial tokens. Use `webmaster.read` for reads and `webmaster.manage` for writes. In refresh mode the integration keeps tokens in process memory. [Bing OAuth setup and scopes](https://learn.microsoft.com/en-us/bingwebmaster/oauth2)
+Choose one Bing authentication mode. To use OAuth, register a client with the exact redirect URI of your own callback and complete the authorization code flow to obtain the initial tokens. The OAuth mode in this project starts with those tokens. Use `webmaster.read` for reads and `webmaster.manage` for writes. In refresh mode the integration keeps tokens in process memory. [Bing OAuth setup and scopes](https://learn.microsoft.com/en-us/bingwebmaster/oauth2)
 
 The HTTP service is available at `127.0.0.1:8789` by default, including under Docker Compose. Bing credentials are enough for this setup. When `API_TOKEN` is set, send `Authorization: Bearer <token>` on every HTTP request except `GET /health`. Set `API_TOKEN` when exposing the service beyond loopback and use HTTPS at your reverse proxy.
 
 ## HTTP API and MCP tools
 
-The running service exposes its schema at `GET /openapi.json`. Every site-scoped operation accepts `siteUrl` or uses `SITE_URL` when configured. The server uses the property's spelling as supplied, including a trailing slash.
+The running service exposes its schema at `GET /openapi.json`, a liveness check at `GET /health`, and the batch size limit at `GET /limits`. Every site-scoped operation accepts `siteUrl` or uses `SITE_URL` when configured. The server uses the property's spelling as supplied, including a trailing slash.
 
 | HTTP route | MCP tool | Additional input |
 | --- | --- | --- |
@@ -99,9 +117,13 @@ pnpm cli url_info --url https://example.com/article
 pnpm cli submit_urls --json '{"siteUrl":"https://example.com/","urlList":["https://example.com/article"]}'
 ```
 
-## MCP
+## MCP setup
 
-Run `pnpm build` and configure your MCP client to launch the compiled stdio server. The repository includes `.mcp.json` for clients that read project-level MCP configuration.
+The MCP client starts its own stdio process and connects directly to Bing using your configured Bing credentials. The HTTP service can run independently.
+
+1. Complete [setup](#setup) through `pnpm build`.
+2. Open the repository in a client that supports project-level `.mcp.json`, or add a stdio server named `bing-webmaster` to your client's configuration. For clients that use an `mcpServers` JSON object, use the example below and replace both paths with your checkout's absolute path. Windows paths can use forward slashes, for example `C:/Projects/bing-webmaster-api`.
+3. Reload the MCP configuration and run `bing_sites` with empty arguments to verify the connection.
 
 ```json
 {
@@ -115,20 +137,50 @@ Run `pnpm build` and configure your MCP client to launch the compiled stdio serv
 }
 ```
 
-The server loads `.env` from its working directory. If your client does not support `cwd`, set the environment in the client or use Node's `--env-file=/absolute/path/to/bing-webmaster-api/.env` argument before the script. The HTTP process can run independently. MCP diagnostics go to stderr.
+The server loads `.env` from its working directory. If your client does not support `cwd`, add `--env-file=/absolute/path/to/bing-webmaster-api/.env` as the first Node argument and keep the script path absolute. MCP diagnostics go to stderr. Reload or restart the MCP server after changing credentials or `ALLOW_WRITES`.
 
 ## Docker
 
-Set `BING_API_KEY` in `.env` for local use.
+Follow [Configure the project](#configure-the-project) to create `.env`, then run these commands from the repository directory.
 
 ```sh
 docker compose up -d --build
-docker compose logs -f bing-webmaster-api
+docker compose ps
 ```
 
-Compose publishes on `127.0.0.1:8789`. To publish on a different host interface, set `HTTP_BIND_IP` and a separate `API_TOKEN` in the environment or `.env`. If your reverse proxy runs on the Docker network, it can reach the service by name with `API_TOKEN` set.
+### Local or network access
 
-The container runs as a non-root user and checks `/health` for local liveness. To use its MCP server, point your client at `docker compose exec -T bing-webmaster-api node dist/server/mcp/stdio.js` from the project directory.
+The default Compose setup publishes only on `127.0.0.1:8789`. Open `http://127.0.0.1:8789/sites` to verify the Bing connection. For network access, set `HTTP_BIND_IP` to the desired host interface address, such as `0.0.0.0` for all IPv4 interfaces, and configure a separate `API_TOKEN`. A reverse proxy on the Docker network can also reach `bing-webmaster-api:8789` with `API_TOKEN` set. Run `docker compose up -d` after changing these settings.
+
+The container runs as a non-root user and checks `/health` for local liveness.
+
+### Run MCP inside Docker
+
+With the Compose service running, configure your MCP client to launch Docker with stdio. Replace the example directory with the absolute path to this project.
+
+```json
+{
+  "mcpServers": {
+    "bing-webmaster": {
+      "command": "docker",
+      "args": [
+        "compose", "--project-directory", "/absolute/path/to/bing-webmaster-api",
+        "exec", "-T", "bing-webmaster-api", "node", "dist/server/mcp/stdio.js"
+      ]
+    }
+  }
+}
+```
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Bing rejects the configured credentials | Confirm that `BING_API_KEY` contains the active Webmaster API key. Run `pnpm check-access` or open `/sites` with Docker running. |
+| A site is missing or returns `bing_forbidden` | Verify site access in Bing Webmaster Tools and use the exact URL returned by the site list. |
+| HTTP returns `401` | Send the configured `API_TOKEN` as `Authorization: Bearer <token>`. |
+| The MCP client cannot start the server | Verify that it can find `node` or `docker`, and that both the script path and environment file resolve. For Docker, check `docker compose ps`. |
+| URL or sitemap tools are missing | Set `ALLOW_WRITES=true` and restart the process that serves the tools. |
 
 ## Development
 
