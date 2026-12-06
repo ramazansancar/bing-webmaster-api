@@ -74,10 +74,15 @@ The running service exposes its schema at `GET /openapi.json`, a liveness check 
 | `GET /links/url` | `bing_url_backlinks` | `link` (URL), optional zero-based `page` |
 | `GET /sitemaps` | `bing_sitemaps` | — |
 | `GET /submission/quota` | `bing_submission_quota` | — |
+| `GET /keywords` | `bing_keyword` | `q`, `country`, `language`, `startDate`, `endDate`; no `siteUrl` |
+| `GET /keywords/related` | `bing_related_keywords` | `q`, `country`, `language`, `startDate`, `endDate`; no `siteUrl` |
+| `GET /keywords/history` | `bing_keyword_stats` | `q`, `country`, `language`; no `siteUrl` |
 | `POST /submission/url` | `bing_submit_url` | `url` |
 | `POST /submission/urls` | `bing_submit_urls` | `urlList` (array) |
 | `POST /sitemaps` | `bing_submit_sitemap` | `feedUrl` |
 | `DELETE /sitemaps` | `bing_remove_sitemap` | `feedUrl` |
+
+The three keyword operations are Bing's keyword research: search impressions on Bing for any phrase, not only for queries that already reach your site. `country` is a lower-case market code (`us`, `de`, `tr`), `language` a market language (`en-US`, `de-DE`, `tr-TR`), and dates are `YYYY-MM-DD`. `Impressions` counts the exact phrase and `BroadImpressions` includes close variants. [GetRelatedKeywords reference](https://learn.microsoft.com/en-us/dotnet/api/microsoft.bing.webmaster.api.interfaces.iwebmasterapi.getrelatedkeywords?view=bing-webmaster-dotnet)
 
 Send read inputs as query parameters and write inputs as a JSON body. The following requests use the default loopback configuration.
 

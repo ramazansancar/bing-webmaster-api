@@ -13,6 +13,12 @@ const pageUrl = webUrl.describe("Absolute page URL");
 const feedUrl = webUrl.describe("Absolute sitemap or feed URL");
 const query = z.string().min(1).max(1024).describe("Search query as it appears in Bing");
 const page = z.int().min(0).max(32767).default(0).describe("Zero-based page number");
+const keyword = z.string().min(1).max(1024).describe("Keyword to research, as people type it into Bing");
+const country = z.string().regex(/^[a-z]{2}$/).describe("Market country code in lower case, such as us, de or tr");
+const language = z.string().regex(/^[a-z]{2}-[A-Z]{2}$/).describe("Market language, such as en-US, de-DE or tr-TR");
+const day = z.iso.date();
+const startDate = day.describe("First day of the period, YYYY-MM-DD");
+const endDate = day.describe("Last day of the period, YYYY-MM-DD");
 const explorerUrl = z.string().min(1).max(4096).refine((value) => {
   if (/^https?:\/\//i.test(value)) return webUrl.safeParse(value).success;
   const target = value.replace(/^domain:/, "");
@@ -92,6 +98,12 @@ export const operations: readonly Operation[] = [
   read("url_backlinks", "/links/url", "GetUrlLinks", "Get inbound links for a target URL",
     { siteUrl, link: pageUrl, page }, { numeric: ["page"] }),
   read("sitemaps", "/sitemaps", "GetFeeds", "List registered sitemaps and feeds"),
+  read("keyword", "/keywords", "GetKeyword", "Get Bing search impressions for a keyword in a market and period",
+    { q: keyword, country, language, startDate, endDate }),
+  read("related_keywords", "/keywords/related", "GetRelatedKeywords", "Get related keywords and their Bing impressions in a market and period",
+    { q: keyword, country, language, startDate, endDate }),
+  read("keyword_stats", "/keywords/history", "GetKeywordStats", "Get weekly Bing impressions for a keyword in a market",
+    { q: keyword, country, language }),
   read("submission_quota", "/submission/quota", "GetUrlSubmissionQuota", "Get the site's current Bing URL submission quota",
     siteInput, { fresh: true }),
   write("submit_url", "/submission/url", "SubmitUrl", "Submit a URL for Bing to consider for crawling and indexing", urlInput),

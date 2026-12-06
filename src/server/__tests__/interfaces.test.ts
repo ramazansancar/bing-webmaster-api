@@ -127,7 +127,7 @@ test("MCP discovery and tool calls use the shared schema and respect write acces
     await client.connect(clientTransport);
     try {
       const { tools } = await client.listTools();
-      assert.equal(tools.length, allowWrites ? 21 : 17);
+      assert.equal(tools.length, allowWrites ? 24 : 20);
       assert.ok(!JSON.stringify(tools).includes(site), "MCP discovery must omit the configured site");
       assert.equal(tools.find((tool) => tool.name === "bing_remove_sitemap")?.annotations?.destructiveHint, allowWrites ? true : undefined);
       const result = await client.callTool({ name: "bing_url_children", arguments: { url: "domain:example.com" } });
@@ -139,4 +139,27 @@ test("MCP discovery and tool calls use the shared schema and respect write acces
       await server.close();
     }
   }
+});
+
+test("keyword research validates the market and period and never sends a site", async () => {
+  const service = new WebmasterService(config, {
+    async call(op, input) { return { method: op.bingMethod, ...input }; },
+  });
+  const app = createApp(config, service);
+  const query = "q=wahrheit+oder+pflicht&country=de&language=de-DE";
+  const period = "&startDate=2026-11-01&endDate=2026-11-30";
+  assert.deepEqual(await (await app.request(base + "/keywords/related?" + query + period)).json(), {
+    data: {
+      method: "GetRelatedKeywords", q: "wahrheit oder pflicht", country: "de", language: "de-DE",
+      startDate: "2026-11-01", endDate: "2026-11-30",
+    },
+  });
+  assert.deepEqual(await (await app.request(base + "/keywords/history?" + query)).json(), {
+    data: { method: "GetKeywordStats", q: "wahrheit oder pflicht", country: "de", language: "de-DE" },
+  });
+  assert.equal((await app.request(base + "/keywords?" + query)).status, 400);
+  assert.equal((await app.request(base + "/keywords?q=x&country=DE&language=de-DE" + period)).status, 400);
+  assert.equal((await app.request(base + "/keywords?q=x&country=de&language=de" + period)).status, 400);
+  assert.equal((await app.request(base + "/keywords?q=x&country=de&language=de-DE&startDate=1.11.2026&endDate=2026-11-30")).status, 400);
+  assert.equal((await app.request(base + "/keywords?" + query + period + "&siteUrl=" + encodeURIComponent(site))).status, 400);
 });
