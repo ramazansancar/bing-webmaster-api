@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
 import { LOOPBACK_HOSTS, type Config } from "../config.js";
 import { publicError, ServiceError } from "../lib/errors.js";
-import { MAX_BATCH_SIZE, operations, queryInput } from "../lib/operations.js";
+import { MAX_BATCH_SIZE, MAX_CONTENT_BYTES, MAX_INDEXNOW_BATCH_SIZE, operations, queryInput } from "../lib/operations.js";
 import { WebmasterService } from "../lib/service.js";
 import { openApi } from "./openapi.js";
 
@@ -54,7 +54,13 @@ export function createApp(config: Config, service = new WebmasterService(config)
   app.get("/health", (c) => c.json({ ok: true, service: "bing-webmaster-api" }));
   app.get("/openapi.json", (c) => c.json(openApi(config)));
   app.get("/", (c) => c.json({ service: "bing-webmaster-api", openapi: "/openapi.json", writesEnabled: config.allowWrites }));
-  app.get("/limits", (c) => c.json({ maxUrlsPerBatch: MAX_BATCH_SIZE, siteQuota: "/submission/quota" }));
+  app.get("/limits", (c) => c.json({
+    maxUrlsPerBatch: MAX_BATCH_SIZE,
+    siteQuota: "/submission/quota",
+    maxContentBytes: MAX_CONTENT_BYTES,
+    contentQuota: "/submission/content/quota",
+    indexNowMaxUrlsPerBatch: MAX_INDEXNOW_BATCH_SIZE,
+  }));
   app.get("/cache", (c) => c.json(service.cacheStats()));
   app.delete("/cache", (c) => {
     service.clearCache();

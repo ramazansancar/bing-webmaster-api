@@ -11,8 +11,10 @@ const errors = {
   400: response("Invalid input"), 401: response("Missing or invalid local API bearer token"),
   403: response("Operation disabled or forbidden"), 404: response("Resource not found"),
   409: response("Resource conflict"),
-  415: response("Unsupported media type"), 429: response("Bing request throttled"),
+  415: response("Unsupported media type"), 422: response("IndexNow rejected the URL host or key format"),
+  429: response("Upstream request throttled"),
   502: response("Bing upstream error"), 504: response("Bing upstream timeout"),
+  503: response("IndexNow not configured"),
 };
 
 export function openApi(config: Config) {
@@ -27,7 +29,7 @@ export function openApi(config: Config) {
     },
   };
   for (const operation of operations) {
-    if (operation.write && !config.allowWrites) continue;
+    if ((operation.write && !config.allowWrites) || (operation.indexNow && !config.indexNowKey)) continue;
     const { $schema: _schema, ...schema } = z.toJSONSchema(inputSchema(operation, config.siteUrl), { io: "input" });
     const required = schema.required ?? [];
     const input = operation.httpMethod === "GET"

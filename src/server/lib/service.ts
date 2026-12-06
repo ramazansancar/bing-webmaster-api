@@ -1,7 +1,8 @@
 import type { Config } from "../config.js";
 import { BingClient } from "../bing-client.js";
+import { submitIndexNow, type IndexNowInput } from "../indexnow-client.js";
 import { ServiceError } from "./errors.js";
-import { inputSchema, type Operation } from "./operations.js";
+import { inputSchema, usesDefaultSite, type Operation } from "./operations.js";
 
 type CacheEntry = { expiresAt: number; data: unknown };
 type Result = { data: unknown; cache: "HIT" | "MISS" | "BYPASS" };
@@ -13,6 +14,7 @@ export class WebmasterService {
   constructor(
     private readonly config: Config,
     private readonly client: Pick<BingClient, "call"> = new BingClient(config.credentials),
+    private readonly notify = submitIndexNow,
   ) {}
 
   cacheStats() {
@@ -37,8 +39,11 @@ export class WebmasterService {
       throw new ServiceError(400, "invalid_input", "Invalid or missing input: " + fields.join(", ") + ".");
     }
     const params = parsed.data;
-    if (this.config.siteUrl && Object.hasOwn(operation.input.shape, "siteUrl")) {
+    if (this.config.siteUrl && usesDefaultSite(operation)) {
       params.siteUrl ??= this.config.siteUrl;
+    }
+    if (operation.indexNow) {
+      return { data: await this.notify(this.config.indexNowKey, params as IndexNowInput), cache: "BYPASS" };
     }
     if (operation.write || operation.fresh || this.config.cacheTtlSeconds === 0) {
       try {

@@ -127,17 +127,102 @@ test("MCP discovery and tool calls use the shared schema and respect write acces
     await client.connect(clientTransport);
     try {
       const { tools } = await client.listTools();
-      assert.equal(tools.length, allowWrites ? 24 : 20);
+      assert.equal(tools.length, allowWrites ? 57 : 33);
+      assert.ok(!tools.some((tool) => tool.name === "bing_indexnow_submit"));
       assert.ok(!JSON.stringify(tools).includes(site), "MCP discovery must omit the configured site");
       assert.equal(tools.find((tool) => tool.name === "bing_remove_sitemap")?.annotations?.destructiveHint, allowWrites ? true : undefined);
       const result = await client.callTool({ name: "bing_url_children", arguments: { url: "domain:example.com" } });
-      assert.deepEqual(result.structuredContent, { data: { siteUrl: site, url: "domain:example.com", page: 0 } });
+      assert.deepEqual(result.structuredContent, {
+        data: {
+          siteUrl: site, url: "domain:example.com", page: 0,
+          CrawlDateFilter: 0, DiscoveredDateFilter: 0, DocFlagsFilters: 0, HttpCodeFilters: 0,
+        },
+      });
       const invalid = await client.callTool({ name: "bing_query_pages", arguments: {} });
       assert.equal(invalid.isError, true);
     } finally {
       await client.close();
       await server.close();
     }
+  }
+});
+
+test("management endpoints require writes, and site removal requires an explicit property", async () => {
+  const writes = { ...config, allowWrites: true };
+  const service = new WebmasterService(writes, { async call(op, input) { return { method: op.bingMethod, ...input }; } });
+  const app = createApp(writes, service);
+  const request = (method: string, input: unknown) => ({
+    method, body: JSON.stringify(input), headers: { "Content-Type": "application/json" },
+  });
+  assert.equal((await createApp(config).request(base + "/crawl/fetches", request("POST", { url: site }))).status, 403);
+  assert.equal((await app.request(base + "/sites", request("DELETE", {}))).status, 400);
+  const removed = await app.request(base + "/sites", request("DELETE", { siteUrl: site }));
+  assert.deepEqual(await removed.json(), { data: { method: "RemoveSite", siteUrl: site } });
+
+  const roles = await app.request(base + "/sites/roles?includeAllSubdomains=true");
+  assert.deepEqual(await roles.json(), { data: { method: "GetSiteRoles", siteUrl: site, includeAllSubdomains: true } });
+  const filter = await app.request(base + "/url/children?url=domain%3Aexample.com&HttpCodeFilters=4");
+  assert.equal(filter.status, 200);
+  assert.equal((await filter.json() as { data: { HttpCodeFilters: number } }).data.HttpCodeFilters, 4);
+
+  const content = await app.request(base + "/submission/content", request("POST", { url: site, httpMessage: "aGk=" }));
+  assert.deepEqual(await content.json(), { data: {
+    method: "SubmitContent", siteUrl: site, url: site, httpMessage: "aGk=", structuredData: "", dynamicServing: 0,
+  } });
+  assert.equal((await app.request(base + "/submission/content", request("POST", {
+    url: site, httpMessage: "not base64",
+  }))).status, 400);
+});
+
+test("IndexNow discovery requires its key and the write switch", async () => {
+  const writes = { ...config, allowWrites: true, indexNowKey: "fake-key-for-tests" };
+  const request = {
+    method: "POST", body: JSON.stringify({ urlList: [site] }), headers: { "Content-Type": "application/json" },
+  };
+  const app = createApp(writes, new WebmasterService(writes, {
+    async call() { assert.fail("IndexNow must use its separate upstream client"); },
+  }, async (key, input) => {
+    assert.equal(key, writes.indexNowKey);
+    assert.deepEqual(input, { urlList: [site] });
+    return { status: "received", submitted: 1 };
+  }));
+  const spec = await (await app.request(base + "/openapi.json")).json() as { paths: Record<string, unknown> };
+  assert.ok(spec.paths["/indexnow/submit"]);
+  assert.equal((await app.request(base + "/indexnow/submit", request)).headers.get("X-Cache"), "BYPASS");
+  assert.equal((await createApp({ ...config, allowWrites: true }).request(base + "/indexnow/submit", request)).status, 503);
+  assert.equal((await createApp({ ...writes, allowWrites: false }).request(base + "/indexnow/submit", request)).status, 403);
+
+  const server = createMcpServer(writes);
+  const client = new Client({ name: "test", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
+  try {
+    assert.equal((await client.listTools()).tools.length, 58);
+  } finally {
+    await client.close();
+    await server.close();
+  }
+});
+
+test("MCP site and role listings omit Bing ownership and delegation codes", async () => {
+  const payload = [{ Url: site, IsVerified: true, AuthenticationCode: "hidden",
+    DnsVerificationCode: "hidden-dns", DelegatedCode: "hidden-role" }];
+  const service = new WebmasterService(config, { async call() { return payload; } });
+  const server = createMcpServer(config, service);
+  const client = new Client({ name: "test", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
+  try {
+    for (const name of ["bing_sites", "bing_site_roles"]) {
+      const result = await client.callTool({ name, arguments: {} });
+      assert.deepEqual(result.structuredContent, { data: [{ Url: site, IsVerified: true }] });
+      assert.doesNotMatch(JSON.stringify(result.content), /hidden/);
+    }
+  } finally {
+    await client.close();
+    await server.close();
   }
 });
 

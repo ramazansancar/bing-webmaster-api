@@ -1,6 +1,6 @@
 # Bing Webmaster API
 
-Local HTTP API, CLI and stdio MCP server for Bing Webmaster Tools. Read search performance, crawl and index information, backlinks, sitemaps and submission quota. Enable write operations to submit URLs and manage sitemaps.
+Local HTTP API, CLI and stdio MCP server for Bing Webmaster Tools. Read search performance, keyword research, crawl and index data, backlinks and sitemaps. Manage site access, crawl settings and URL blocks, and send URL changes through Bing Webmaster or IndexNow.
 
 All three interfaces use the same validation and Microsoft JSON/REST client. See the [Bing Webmaster API docs](https://learn.microsoft.com/en-us/bingwebmaster/) and [method reference](https://learn.microsoft.com/en-us/dotnet/api/microsoft.bing.webmaster.api.interfaces.iwebmasterapi?view=bing-webmaster-dotnet).
 
@@ -69,7 +69,7 @@ The running service exposes its schema at `GET /openapi.json`, a liveness check 
 | `GET /crawl/issues` | `bing_crawl_issues` | — |
 | `GET /url` | `bing_url_info` | `url` |
 | `GET /url/traffic` | `bing_url_traffic` | `url` |
-| `GET /url/children` | `bing_url_children` | `url`, optional zero-based `page` |
+| `GET /url/children` | `bing_url_children` | `url`, optional zero-based `page` and Bing filter codes |
 | `GET /links` | `bing_backlink_counts` | Optional zero-based `page` |
 | `GET /links/url` | `bing_url_backlinks` | `link` (URL), optional zero-based `page` |
 | `GET /sitemaps` | `bing_sitemaps` | — |
@@ -84,6 +84,55 @@ The running service exposes its schema at `GET /openapi.json`, a liveness check 
 
 The three keyword operations are Bing's keyword research: search impressions on Bing for any phrase, not only for queries that already reach your site. `country` is a lower-case market code (`us`, `de`, `tr`), `language` a market language (`en-US`, `de-DE`, `tr-TR`), and dates are `YYYY-MM-DD`. `Impressions` counts the exact phrase and `BroadImpressions` includes close variants. [GetRelatedKeywords reference](https://learn.microsoft.com/en-us/dotnet/api/microsoft.bing.webmaster.api.interfaces.iwebmasterapi.getrelatedkeywords?view=bing-webmaster-dotnet)
 
+### Site management, crawl and indexing
+
+| HTTP route | MCP tool | Additional input |
+| --- | --- | --- |
+| `POST /sites` | `bing_add_site` | Explicit `siteUrl` |
+| `DELETE /sites` | `bing_remove_site` | Explicit `siteUrl` |
+| `POST /sites/verify` | `bing_verify_site` | Explicit `siteUrl` |
+| `GET /sites/roles` | `bing_site_roles` | Optional `includeAllSubdomains` |
+| `POST /sites/roles` | `bing_add_site_role` | Explicit `siteUrl`, `delegatedUrl`, `userEmail`, `authenticationCode`, `isAdministrator`, `isReadOnly` |
+| `DELETE /sites/roles` | `bing_remove_site_role` | Explicit `siteUrl`, `siteRole` |
+| `GET /crawl/settings` | `bing_crawl_settings` | — |
+| `POST /crawl/settings` | `bing_save_crawl_settings` | `crawlSettings` |
+| `GET /crawl/fetches` | `bing_fetched_urls` | — |
+| `GET /crawl/fetches/url` | `bing_fetched_url_details` | `url` |
+| `POST /crawl/fetches` | `bing_fetch_url` | `url` |
+| `GET /url/children/traffic` | `bing_url_children_traffic` | `url`, optional zero-based `page` |
+| `GET /sitemaps/details` | `bing_sitemap_details` | `feedUrl` |
+| `GET /links/connected` | `bing_connected_pages` | — |
+| `POST /links/connected` | `bing_add_connected_page` | `masterUrl` |
+| `GET /submission/content/quota` | `bing_content_quota` | — |
+| `POST /submission/content` | `bing_submit_content` | `url`, `httpMessage`, optional `structuredData` and `dynamicServing` |
+
+Site Explorer accepts the optional numeric `CrawlDateFilter`, `DiscoveredDateFilter`, `DocFlagsFilters`, and `HttpCodeFilters` arguments. Fetch requests ask Bingbot to visit a URL. Read the resulting fetch status with `GET /crawl/fetches/url`. [Site Explorer filters](https://learn.microsoft.com/en-us/dotnet/api/microsoft.bing.webmaster.api.interfaces.filterproperties?view=bing-webmaster-dotnet)
+
+### URL blocks and site settings
+
+| HTTP route | MCP tool | Additional input |
+| --- | --- | --- |
+| `GET /blocks/urls` | `bing_blocked_urls` | — |
+| `POST /blocks/urls` | `bing_block_url` | `blockedUrl` |
+| `DELETE /blocks/urls` | `bing_unblock_url` | `blockedUrl` |
+| `GET /blocks/previews` | `bing_page_preview_blocks` | — |
+| `POST /blocks/previews` | `bing_block_page_preview` | `url`, numeric `reason` |
+| `DELETE /blocks/previews` | `bing_unblock_page_preview` | `url` |
+| `GET /blocks/deep-links` | `bing_deep_link_blocks` | — |
+| `POST /blocks/deep-links` | `bing_block_deep_link` | `market`, `searchUrl`, `deepLinkUrl` |
+| `DELETE /blocks/deep-links` | `bing_unblock_deep_link` | `market`, `searchUrl`, `deepLinkUrl` |
+| `GET /settings/query-parameters` | `bing_query_parameters` | — |
+| `POST /settings/query-parameters` | `bing_add_query_parameter` | `queryParameter` |
+| `DELETE /settings/query-parameters` | `bing_remove_query_parameter` | `queryParameter` |
+| `POST /settings/query-parameters/status` | `bing_toggle_query_parameter` | `queryParameter`, `isEnabled` |
+| `GET /settings/regions` | `bing_country_settings` | — |
+| `POST /settings/regions` | `bing_add_country_setting` | `settings` |
+| `DELETE /settings/regions` | `bing_remove_country_setting` | `settings` |
+
+Use the running OpenAPI document for nested JSON fields. They use Bing's property names and numeric enum values. For site verification or access delegation, use the HTTP or CLI site and role results. The MCP listings omit ownership and delegation codes. [Microsoft method and type reference](https://learn.microsoft.com/en-us/dotnet/api/microsoft.bing.webmaster.api.interfaces.iwebmasterapi?view=bing-webmaster-dotnet)
+
+The Microsoft reference also lists two site-move methods that returned HTTP 404 when checked on the live JSON endpoint. Use the site-move controls in Bing Webmaster Tools if available for your account.
+
 Send read inputs as query parameters and write inputs as a JSON body. The following requests use the default loopback configuration.
 
 ```sh
@@ -97,14 +146,25 @@ curl -sS -G \
 
 Success returns `{"data": ...}` with Bing field names and date values intact. For example, Bing can send dates in `/Date(milliseconds±offset)/` format. Bing determines the reporting windows for these analytics methods. Failed requests return an `error` object with a stable `code`, a message and, when available, Bing's numeric `upstreamCode`.
 
-### URL and sitemap writes
+### Write access and submissions
 
-Set `ALLOW_WRITES=true` to enable writes and include the tools in MCP discovery. Bing allows up to 500 URLs per batch, subject to the site's available quota. Read the current quota with `GET /submission/quota` before sending a batch. Bing evaluates submitted URLs for crawling and indexing on its own schedule. [URL submission documentation](https://www.bing.com/webmasters/help/url-submission-62f2860b)
+Set `ALLOW_WRITES=true` to enable write routes and list write tools in MCP. Bing allows up to 500 URLs per batch, subject to the site's available quota. Read the current quota with `GET /submission/quota` before sending a batch. Bing evaluates submitted URLs for crawling and indexing on its own schedule. [URL submission documentation](https://www.bing.com/webmasters/help/url-submission-62f2860b)
 
 ```sh
 curl -sS -H 'Content-Type: application/json' \
   -d '{"siteUrl":"https://example.com/","urlList":["https://example.com/article"]}' \
   'http://127.0.0.1:8789/submission/urls'
+```
+
+For content submission, send a complete HTTP response as base64 in `httpMessage`. Optional `structuredData` takes base64 markup, and `dynamicServing` is an integer from 0 to 5. Check the separate content quota first. [Content Submission API](https://learn.microsoft.com/en-us/dotnet/api/microsoft.bing.webmaster.api.interfaces.iwebmasterapi.submitcontent?view=bing-webmaster-dotnet)
+
+### IndexNow
+
+Generate a key with the first command below, then publish a UTF-8 file named `<key>.txt` containing just that key at your site root. Set `INDEXNOW_KEY` in `.env`, and enable `ALLOW_WRITES`. Submit up to 10,000 changed URLs from one host using `POST /indexnow/submit`, `bing_indexnow_submit`, or the CLI command `indexnow_submit`. With a key file outside the site root, include its full URL in `keyLocation`. The service distinguishes receipt from pending key verification. [IndexNow protocol](https://www.indexnow.org/documentation)
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(16).toString('hex'))"
+pnpm cli indexnow_submit --json '{"urlList":["https://example.com/article"]}'
 ```
 
 ### Caching and retries
@@ -113,7 +173,7 @@ The default read cache lasts 900 seconds and holds up to 200 entries per process
 
 ## CLI
 
-The CLI connects directly to Bing and prints JSON to stdout. Use `pnpm --silent cli` for piping.
+The CLI connects directly to the upstream API and prints JSON to stdout. Use `pnpm --silent cli` for piping. For large or nested inputs, use `--json-file request.json` or `--json-file -` to read from stdin.
 
 ```sh
 pnpm cli --help

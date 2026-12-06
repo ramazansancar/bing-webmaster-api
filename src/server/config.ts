@@ -13,6 +13,7 @@ export type Config = {
   host: string;
   port: number;
   apiToken?: string;
+  indexNowKey?: string;
   publishedHost?: string;
   allowWrites: boolean;
   cacheTtlSeconds: number;
@@ -46,6 +47,7 @@ const settings = z.object({
   HOST: z.string().min(1).default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65535).default(8789),
   API_TOKEN: z.string().regex(/^[!-~]+$/).optional(),
+  INDEXNOW_KEY: z.string().regex(/^[a-zA-Z0-9-]{8,128}$/).optional(),
   COMPOSE_HTTP_BIND_IP: z.string().min(1).optional(),
   ALLOW_WRITES: z.enum(["true", "false"]).default("false"),
   CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(86400).default(900),
@@ -54,7 +56,12 @@ const settings = z.object({
 });
 
 export function parseConfig(env: NodeJS.ProcessEnv): Config {
-  const result = settings.safeParse({ ...env, SITE_URL: env.SITE_URL?.trim() || undefined, API_TOKEN: env.API_TOKEN?.trim() || undefined });
+  const result = settings.safeParse({
+    ...env,
+    SITE_URL: env.SITE_URL?.trim() || undefined,
+    API_TOKEN: env.API_TOKEN?.trim() || undefined,
+    INDEXNOW_KEY: env.INDEXNOW_KEY?.trim() || undefined,
+  });
   if (!result.success) {
     throw new Error("Invalid configuration: " + result.error.issues.map((issue) => issue.path.join(".")).join(", ") + ".");
   }
@@ -65,6 +72,7 @@ export function parseConfig(env: NodeJS.ProcessEnv): Config {
     host: data.HOST,
     port: data.PORT,
     apiToken: data.API_TOKEN,
+    indexNowKey: data.INDEXNOW_KEY,
     publishedHost: data.COMPOSE_HTTP_BIND_IP,
     allowWrites: data.ALLOW_WRITES === "true",
     cacheTtlSeconds: data.CACHE_TTL_SECONDS,

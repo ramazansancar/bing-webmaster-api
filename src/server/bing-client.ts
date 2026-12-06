@@ -131,7 +131,7 @@ export class BingClient {
       }
     } else {
       headers.set("Content-Type", "application/json");
-      init.body = JSON.stringify({ ...input, ...operation.fixed });
+      init.body = JSON.stringify(operation.toBody ? operation.toBody(input) : input);
     }
 
     const { response, body, empty } = await requestJson(this.fetcher, url, init);
