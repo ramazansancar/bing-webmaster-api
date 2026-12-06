@@ -1,0 +1,35 @@
+{
+  "name": "bing-webmaster-api",
+  "version": "1.0.0",
+  "description": "Local HTTP API, CLI and MCP server for Bing Webmaster Tools.",
+  "author": "Ramazan Sancar (https://github.com/ramazansancar)",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server/main.js",
+    "dev": "tsx watch src/server/main.ts",
+    "cli": "tsx src/server/cli.ts",
+    "check-access": "pnpm cli sites",
+    "mcp": "node dist/server/mcp/stdio.js",
+    "mcp:dev": "tsx src/server/mcp/stdio.ts",
+    "test": "tsx --test src/server/__tests__/*.test.ts",
+    "typecheck": "tsc --project tsconfig.test.json",
+    "docker:build": "docker build -t bing-webmaster-api:local ."
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.6",
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "hono": "^4.13.5",
+    "zod": "^4.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.13",
+    "typescript": "^5.9.3"
+  }
+}

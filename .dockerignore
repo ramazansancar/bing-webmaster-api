@@ -1,0 +1,14 @@
+**/.env
+**/.env.*
+**/*.local
+**/*.pem
+**/*.key
+**/*.log
+.git
+.npmrc
+.mcp.json
+.vscode
+.idea
+node_modules
+dist
+coverage

@@ -1,0 +1,17 @@
+services:
+  bing-webmaster-api:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8789:8789"
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8789"
+      API_TOKEN: "${API_TOKEN:?Set API_TOKEN in .env for Docker}"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

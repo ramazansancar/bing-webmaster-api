@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "bing-webmaster": {
+      "command": "node",
+      "args": ["dist/server/mcp/stdio.js"],
+      "cwd": "."
+    }
+  }
+}
