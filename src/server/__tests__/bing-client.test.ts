@@ -10,7 +10,7 @@ function operation(name: string) {
   return found;
 }
 
-test("API key uses the fixed JSON endpoint and quotes selected GET values once", async () => {
+test("API key uses the fixed JSON endpoint and sends GET values unquoted", async () => {
   const input = { siteUrl: "https://example.com/", query: 'ä "&"', page: "https://example.com/a?x=1&y=2" };
   const payload = [{ Clicks: 4, Date: "/Date(1316156400000-0700)/" }];
   const client = new BingClient({ mode: "key", apiKey: "fake+&key" }, async (endpoint, options) => {
@@ -19,8 +19,8 @@ test("API key uses the fixed JSON endpoint and quotes selected GET values once",
     assert.equal(url.pathname, "/webmaster/api.svc/json/GetQueryPageDetailStats");
     assert.equal(url.searchParams.get("apikey"), "fake+&key");
     assert.equal(url.searchParams.get("siteUrl"), input.siteUrl);
-    assert.equal(url.searchParams.get("query"), JSON.stringify(input.query));
-    assert.equal(url.searchParams.get("page"), JSON.stringify(input.page));
+    assert.equal(url.searchParams.get("query"), input.query);
+    assert.equal(url.searchParams.get("page"), input.page);
     assert.equal(options?.method, "GET");
     assert.equal(options?.redirect, "error");
     return Response.json({ d: payload });

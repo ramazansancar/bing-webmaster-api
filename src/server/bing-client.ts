@@ -125,8 +125,9 @@ export class BingClient {
     const init: RequestInit = { method: operation.bingVerb, headers };
     if (operation.bingVerb === "GET") {
       for (const [key, value] of Object.entries(input)) {
-        // WCF's JSON endpoint expects quotes for selected string arguments.
-        url.searchParams.set(key, operation.quoted?.includes(key) ? JSON.stringify(value) : String(value));
+        // Bing takes string arguments as they are: a JSON-quoted URL is rejected
+        // with ErrorCode 7 (InvalidUrl) and a quoted query matches nothing.
+        url.searchParams.set(key, String(value));
       }
     } else {
       headers.set("Content-Type", "application/json");

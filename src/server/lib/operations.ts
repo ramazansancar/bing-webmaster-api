@@ -32,7 +32,6 @@ export type Operation = {
   write?: true;
   fresh?: true;
   destructive?: true;
-  quoted?: readonly string[];
   numeric?: readonly string[];
   fixed?: Record<string, unknown>;
 };
@@ -44,7 +43,7 @@ const feedInput = { siteUrl, feedUrl };
 function read(
   name: string, path: string, bingMethod: string, summary: string,
   fields: z.ZodRawShape = siteInput,
-  options: Pick<Operation, "quoted" | "numeric" | "fresh"> = {},
+  options: Pick<Operation, "numeric" | "fresh"> = {},
 ): Operation {
   return { name, path, bingMethod, summary, input: z.strictObject(fields), httpMethod: "GET", bingVerb: "GET", ...options };
 }
@@ -68,19 +67,19 @@ export const operations: readonly Operation[] = [
   read("queries", "/queries", "GetQueryStats", "Get statistics for the top search queries"),
   read("pages", "/pages", "GetPageStats", "Get statistics for the top pages"),
   read("query_traffic", "/queries/traffic", "GetQueryTrafficStats", "Get traffic over time for a search query",
-    { siteUrl, query }, { quoted: ["query"] }),
+    { siteUrl, query }),
   read("query_pages", "/queries/pages", "GetQueryPageStats", "Get page statistics for a search query",
-    { siteUrl, query }, { quoted: ["query"] }),
+    { siteUrl, query }),
   read("page_queries", "/pages/queries", "GetPageQueryStats", "Get search query statistics for a page",
-    { siteUrl, page: pageUrl }, { quoted: ["page"] }),
+    { siteUrl, page: pageUrl }),
   read("query_page_detail", "/queries/page-detail", "GetQueryPageDetailStats", "Get detailed statistics for a query and page",
-    { siteUrl, query, page: pageUrl }, { quoted: ["query", "page"] }),
+    { siteUrl, query, page: pageUrl }),
   read("crawl_stats", "/crawl/stats", "GetCrawlStats", "Get Bingbot crawl statistics"),
   read("crawl_issues", "/crawl/issues", "GetCrawlIssues", "Get URLs with reported crawl issues"),
   read("url_info", "/url", "GetUrlInfo", "Get Bing crawl and index information for a URL or domain",
-    { siteUrl, url: explorerUrl }, { quoted: ["url"] }),
+    { siteUrl, url: explorerUrl }),
   read("url_traffic", "/url/traffic", "GetUrlTrafficInfo", "Get Bing search traffic for a URL",
-    { siteUrl, url: explorerUrl }, { quoted: ["url"] }),
+    { siteUrl, url: explorerUrl }),
   {
     ...read("url_children", "/url/children", "GetChildrenUrlInfo", "List child URLs for a Site Explorer directory",
       { siteUrl, url: explorerUrl, page: z.int().min(0).max(65535).default(0).describe("Zero-based page number") },
@@ -91,7 +90,7 @@ export const operations: readonly Operation[] = [
   read("backlink_counts", "/links", "GetLinkCounts", "Get backlink counts by target URL",
     { siteUrl, page }, { numeric: ["page"] }),
   read("url_backlinks", "/links/url", "GetUrlLinks", "Get inbound links for a target URL",
-    { siteUrl, link: pageUrl, page }, { numeric: ["page"], quoted: ["link"] }),
+    { siteUrl, link: pageUrl, page }, { numeric: ["page"] }),
   read("sitemaps", "/sitemaps", "GetFeeds", "List registered sitemaps and feeds"),
   read("submission_quota", "/submission/quota", "GetUrlSubmissionQuota", "Get the site's current Bing URL submission quota",
     siteInput, { fresh: true }),
