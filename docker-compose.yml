@@ -3,13 +3,16 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8789:8789"
+      - target: 8789
+        published: "8789"
+        host_ip: "${HTTP_BIND_IP:-127.0.0.1}"
     env_file:
       - .env
     environment:
       HOST: 0.0.0.0
       PORT: "8789"
-      API_TOKEN: "${API_TOKEN:?Set API_TOKEN in .env for Docker}"
+      COMPOSE_HTTP_BIND_IP: "${HTTP_BIND_IP:-127.0.0.1}"
+      API_TOKEN: "${API_TOKEN:-}"
     logging:
       driver: json-file
       options:

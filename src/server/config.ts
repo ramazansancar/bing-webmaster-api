@@ -13,6 +13,7 @@ export type Config = {
   host: string;
   port: number;
   apiToken?: string;
+  publishedHost?: string;
   allowWrites: boolean;
   cacheTtlSeconds: number;
   cacheMaxEntries: number;
@@ -45,6 +46,7 @@ const settings = z.object({
   HOST: z.string().min(1).default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65535).default(8789),
   API_TOKEN: z.string().regex(/^[!-~]+$/).optional(),
+  COMPOSE_HTTP_BIND_IP: z.string().min(1).optional(),
   ALLOW_WRITES: z.enum(["true", "false"]).default("false"),
   CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(86400).default(900),
   CACHE_MAX_ENTRIES: z.coerce.number().int().min(1).max(10000).default(200),
@@ -63,6 +65,7 @@ export function parseConfig(env: NodeJS.ProcessEnv): Config {
     host: data.HOST,
     port: data.PORT,
     apiToken: data.API_TOKEN,
+    publishedHost: data.COMPOSE_HTTP_BIND_IP,
     allowWrites: data.ALLOW_WRITES === "true",
     cacheTtlSeconds: data.CACHE_TTL_SECONDS,
     cacheMaxEntries: data.CACHE_MAX_ENTRIES,

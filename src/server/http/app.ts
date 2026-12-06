@@ -11,8 +11,10 @@ function digest(value: string) {
 }
 
 export function createApp(config: Config, service = new WebmasterService(config)) {
-  if (!config.apiToken && !LOOPBACK_HOSTS.includes(config.host)) {
-    throw new Error("API_TOKEN is required when HOST is not a loopback address.");
+  // Compose can bind inside the container while publishing to host loopback only.
+  const address = config.publishedHost ?? config.host;
+  if (!config.apiToken && !LOOPBACK_HOSTS.includes(address)) {
+    throw new Error("API_TOKEN is required when the HTTP service is exposed beyond loopback.");
   }
   const app = new Hono();
   const key = config.apiToken && digest("Bearer " + config.apiToken);

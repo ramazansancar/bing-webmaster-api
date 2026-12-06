@@ -24,6 +24,23 @@ test("HTTP protects network binds and rejects unsafe browser origins without a l
   assert.equal((await local.request("http://example.com/")).status, 403);
   assert.equal((await local.request(base, { headers: { Origin: "https://example.org" } })).status, 403);
   assert.equal((await local.request(base)).status, 200);
+  const composeConfig = parseConfig({
+    BING_API_KEY: "fake-test-key",
+    HOST: "0.0.0.0",
+    COMPOSE_HTTP_BIND_IP: "127.0.0.1",
+    LOG_LEVEL: "silent",
+  });
+  const compose = createApp(composeConfig);
+  assert.equal((await compose.request(base)).status, 200);
+  assert.equal((await compose.request("http://example.com/")).status, 403);
+  assert.equal((await compose.request(base, { headers: { Origin: "https://example.org" } })).status, 403);
+  const published = { ...composeConfig, publishedHost: "0.0.0.0" };
+  assert.throws(() => createApp(published), /API_TOKEN/);
+  const production = createApp({ ...published, apiToken: "local-test-token" });
+  assert.equal((await production.request("http://example.com/")).status, 401);
+  assert.equal((await production.request("http://example.com/", {
+    headers: { Authorization: "Bearer local-test-token" },
+  })).status, 200);
 });
 
 test("HTTP validates inputs, caches reads, and bypasses cache for quota reads", async () => {
