@@ -61,11 +61,11 @@ test("HTTP and OpenAPI gate writes, validate JSON input and invalidate cached re
   assert.equal((await app.request(submission, { method: "POST", body })).status, 415);
   assert.equal((await app.request(submission, json("{"))).status, 400);
   assert.equal((await app.request(submission, json(JSON.stringify({ urlList: Array(501).fill(site) })))).status, 400);
-  assert.equal((await app.request(submission, json(" ".repeat(3 * 1024 * 1024 + 1)))).status, 413);
 
   const sitemaps = base + "/sitemaps";
   assert.equal((await app.request(sitemaps)).headers.get("X-Cache"), "MISS");
-  const write = await app.request(submission, json(body));
+  const largeBody = " ".repeat(3 * 1024 * 1024) + body;
+  const write = await app.request(submission, json(largeBody));
   assert.equal(write.status, 200);
   assert.deepEqual(await write.json(), { data: null });
   assert.equal((await app.request(sitemaps)).headers.get("X-Cache"), "MISS");

@@ -1,4 +1,4 @@
-type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429 | 500 | 502 | 504;
+type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 415 | 429 | 500 | 502 | 504;
 
 export class ServiceError extends Error {
   constructor(

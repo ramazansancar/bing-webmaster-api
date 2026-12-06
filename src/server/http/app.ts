@@ -1,6 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { LOOPBACK_HOSTS, type Config } from "../config.js";
 import { publicError, ServiceError } from "../lib/errors.js";
 import { MAX_BATCH_SIZE, operations, queryInput } from "../lib/operations.js";
@@ -60,12 +59,8 @@ export function createApp(config: Config, service = new WebmasterService(config)
     return c.json({ ok: true });
   });
 
-  const jsonLimit = bodyLimit({
-    maxSize: 3 * 1024 * 1024,
-    onError: () => { throw new ServiceError(413, "body_too_large", "Request body exceeds 3 MiB."); },
-  });
   for (const operation of operations) {
-    app.on([operation.httpMethod], [operation.path], ...(operation.write ? [jsonLimit] : []), async (c) => {
+    app.on(operation.httpMethod, operation.path, async (c) => {
       if (operation.write && !config.allowWrites) {
         throw new ServiceError(403, "writes_disabled", "Set ALLOW_WRITES=true to enable Bing write operations.");
       }

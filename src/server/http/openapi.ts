@@ -10,7 +10,7 @@ const dataResponse = response("Bing payload", {
 const errors = {
   400: response("Invalid input"), 401: response("Missing or invalid local API bearer token"),
   403: response("Operation disabled or forbidden"), 404: response("Resource not found"),
-  409: response("Resource conflict"), 413: response("Request body too large"),
+  409: response("Resource conflict"),
   415: response("Unsupported media type"), 429: response("Bing request throttled"),
   502: response("Bing upstream error"), 504: response("Bing upstream timeout"),
 };
