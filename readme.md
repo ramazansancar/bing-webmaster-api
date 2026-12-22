@@ -1,3 +1,7 @@
+> [!IMPORTANT]
+> Use [webmaster-gateway](https://github.com/ramazansancar/webmaster-gateway) for new setups. It covers Google Search Console, Bing Webmaster Tools, Yandex, IndexNow, Naver, Seznam, Baidu and technical SEO checks through one HTTP API, CLI and MCP server.
+> webmaster-gateway gets maintenance priority. This repository may receive fixes and updates later.
+
 # Bing Webmaster API
 
 Local HTTP API, CLI and stdio MCP server for Bing Webmaster Tools. Read search performance, keyword research, crawl and index data, backlinks and sitemaps. Manage site access, crawl settings and URL blocks, and send URL changes through Bing Webmaster or IndexNow.
